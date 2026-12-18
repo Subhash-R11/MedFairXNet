@@ -6,576 +6,352 @@
 
 ## About the Project
 
-MedFairXNet is a research project focused on computer-aided melanoma detection from dermoscopic images. The study develops and evaluates a proposed hybrid CNN–Transformer architecture, **MedFairXNet**, against five established deep-learning benchmark models across three dermoscopic datasets.
+MedFairXNet is a research project focused on computer-aided melanoma detection from dermoscopic images. The study develops and evaluates a proposed hybrid CNN–Transformer architecture, **MelanoFusion**, against five established deep-learning benchmark models across three dermoscopic datasets.
 
-The project combines melanoma classification with lesion preprocessing and segmentation, explainability, uncertainty estimation, calibration, subgroup analysis, external evaluation, and architectural ablation.
+**MedFairXNet is the GitHub repository name, while MelanoFusion is the model and manuscript name. Both refer to the same research project and codebase.**
 
-The research does **not assume that the proposed model must outperform every benchmark**. Model performance is analysed using the experimental results obtained from the implemented research workflow.
+The project investigates melanoma classification alongside lesion preprocessing and segmentation, explainability, calibration, confidence analysis, subgroup evaluation, and architectural ablation.
+
+The research does **not assume that the proposed model must outperform every benchmark**. Model performance is analysed using the experimental results obtained from the research workflow.
 
 ---
 
 ## Research Objective
 
-The primary objective of this research is to develop and evaluate a multi-dataset deep-learning framework for melanoma detection and to compare the proposed MedFairXNet architecture against established CNN and Transformer-based models under a common experimental framework.
+The primary objective is to develop and evaluate a multi-dataset deep-learning framework for melanoma detection and compare the proposed MelanoFusion architecture against established CNN and Transformer-based models.
 
-The study does **not assume that the proposed model must outperform every benchmark**. Model performance is analysed using the experimental results obtained from the implemented research workflow.
+The study aims to:
+
+- Evaluate melanoma classification across multiple dermoscopic datasets.
+- Compare the proposed hybrid architecture with established deep-learning models.
+- Analyse sensitivity, specificity, ROC-AUC, precision, recall, and F1-score.
+- Investigate model calibration and confidence behaviour.
+- Evaluate lesion segmentation as a separate research task.
+- Examine explainability and available demographic subgroup behaviour.
+- Conduct matched multi-seed experiments and architectural ablation.
+
+The study does **not claim that the proposed architecture is superior or clinically ready**.
 
 ---
 
 ## Datasets
 
-Three dermoscopic datasets are used in the research.
+Three dermoscopic datasets are used in this research.
 
 ### 1. HAM10000
 
 HAM10000 is a large multi-source dermoscopic image dataset containing **10,015 images**.
 
-**Dataset source:**
+| Partition | Images | Melanoma Cases |
+|---|---:|---:|
+| Training | 7,000 | 778 |
+| Validation | 1,505 | 167 |
+| Testing | 1,510 | 168 |
+| **Total** | **10,015** | — |
 
-https://www.kaggle.com/datasets/kmader/skin-cancer-mnist-ham10000
+The split follows a 70:15:15 partitioning strategy at the lesion level.
 
-The executed experiment uses HAM10000 for model development and held-out evaluation.
+Dataset: https://www.kaggle.com/datasets/kmader/skin-cancer-mnist-ham10000
 
-### Dataset Split
+### 2. ISIC 2018
 
-| Partition | Images |
-|---|---:|
-| Training | 7,000 |
-| Validation | 1,505 |
-| Held-out Test | 1,510 |
-| **Total** | **10,015** |
+The ISIC 2018 Task 3 dataset is used as a held-out classification evaluation cohort.
 
-This corresponds approximately to a **70% / 15% / 15%** split.
+- Test images: **1,512**
+- Melanoma cases: **171**
 
----
+ISIC 2018 is treated as a held-out same-distribution cohort rather than a fully independent-site validation dataset.
 
-### 2. PH²
+Dataset: https://challenge.isic-archive.com/data/
 
-PH² is a dermoscopic image dataset developed for lesion segmentation and classification research.
+### 3. PH² Dataset
 
-**Dataset source:**
+The PH² dataset is used for external classification and segmentation evaluation.
 
-https://www.kaggle.com/datasets/spacesurfer/ph2-dataset
+- Total images: **200**
+- Melanoma cases: **40**
 
-The evaluated dataset contains **200 images**, including melanoma and non-melanoma cases.
+Dataset: https://www.kaggle.com/datasets/spacesurfer/ph2-dataset
 
-PH² is used as an independent dataset for external evaluation.
+### Dataset Usage
 
----
-
-### 3. ISIC 2018
-
-The ISIC 2018 dataset is used as an independent external evaluation dataset.
-
-**Official source:**
-
-https://challenge.isic-archive.com/data/
-
-The ISIC 2018 Task 3 test set contains **1,512 images** used in the reported external evaluation.
+The datasets are obtained from their respective third-party sources. They are not redistributed as part of this repository. Users should follow the original dataset terms and licensing conditions.
 
 ---
 
-## Experimental Design
+## Proposed Model: MelanoFusion
 
-The datasets are not all divided using the same train/validation/test procedure.
+MelanoFusion is a hybrid CNN–Transformer architecture designed for dermoscopic image classification.
 
-The experimental design is:
+The architecture combines convolutional feature extraction with hierarchical Transformer representations.
 
-```text
-                         HAM10000
-                            |
-             +--------------+--------------+
-             |              |              |
-             v              v              v
-         Training       Validation       Test
-          7,000           1,505          1,510
-             |
-             v
-        Model Training
-             |
-             v
-       Model Evaluation
-             |
-             +-----------------------------+
-                                           |
-                         +-----------------+-----------------+
-                         |                                   |
-                         v                                   v
-                    ISIC 2018                              PH²
-                  External Test                        External Test
-```
+### Architecture Components
 
-HAM10000 is used for model development and held-out evaluation, while ISIC 2018 and PH² are used as independent evaluation datasets.
+- EfficientNetV2-S convolutional feature extraction branch.
+- Swin Transformer (Swin-T) feature extraction branch.
+- Feature projection layers.
+- Eight-head cross-attention mechanism.
+- Learned spatial lesion-attention block.
+- Multi-scale feature-pyramid processing.
+- Two-layer Transformer encoder.
+- Melanoma classification head.
+- Auxiliary uncertainty head in the originally submitted configuration.
+
+The submitted model contains **65,287,373 parameters**.
+
+### Important Implementation Notes
+
+- The auxiliary uncertainty head in the submitted configuration did not receive a supervised training signal and was not used during inference.
+- Fairness regularisation was inactive in the main submitted training because validated protected-group labels were unavailable.
+- The study does not claim that the model establishes fairness across demographic or skin-tone groups.
+- Matched-protocol experiments investigate whether the proposed architecture demonstrates an advantage under a shared training procedure.
 
 ---
 
-## Models
+## Benchmark Models
 
-Six models are evaluated.
+MelanoFusion is compared against five established deep-learning architectures.
 
 | Model | Architecture |
 |---|---|
-| DenseNet121 | Dense CNN |
-| ResNet101 | Residual CNN |
-| EfficientNetV2-S | Efficient CNN |
-| ConvNeXt-Tiny | Modern CNN |
-| Swin Transformer | Hierarchical Transformer |
-| **MedFairXNet** | **Hybrid CNN–Transformer — Proposed** |
-
-The benchmark models represent established CNN, efficient CNN, modern convolutional, and Transformer-based architectures.
+| DenseNet121 | Dense Convolutional Neural Network |
+| ResNet101 | Residual Convolutional Neural Network |
+| EfficientNetV2-S | Efficient Convolutional Neural Network |
+| ConvNeXt-Tiny | Modern Convolutional Neural Network |
+| Swin Transformer | Hierarchical Vision Transformer |
+| **MelanoFusion** | **Hybrid CNN–Transformer Architecture** |
 
 ---
 
-## Proposed Model: MedFairXNet
+## Research Workflow
 
-MedFairXNet is the proposed hybrid CNN–Transformer architecture developed in this research.
+The research workflow consists of the following stages:
 
-The implemented architecture combines:
+1. Collection and loading of dermoscopic image datasets.
+2. Dataset organisation and binary melanoma/non-melanoma label preparation.
+3. Lesion-level training, validation, and testing partitioning.
+4. Image preprocessing and standardisation.
+5. Lesion segmentation using a U-Net-based approach.
+6. Training of the five benchmark classification models.
+7. Training and evaluation of MelanoFusion.
+8. Classification performance evaluation across the three datasets.
+9. Calibration, confidence, and subgroup analysis.
+10. Explainability analysis and architectural ablation.
+11. Matched three-seed experiments for comparative evaluation.
 
-- EfficientNetV2-S
-- Swin-T Transformer
-- Feature projection
-- Multi-head cross-attention
-- Lesion attention
-- Feature-pyramid processing
-- Multi-scale Transformer processing
-- Melanoma classification
-- Uncertainty estimation
-- Fairness-oriented representation components
+### Image Preprocessing
 
-The implemented model contains approximately **65.3 million parameters**.
+The documented preprocessing workflow includes:
 
-The research does not assume that MedFairXNet is superior to the benchmark models. Its performance is evaluated experimentally against all five benchmark architectures.
+- Hair removal.
+- Median filtering using a 3 × 3 kernel.
+- Contrast Limited Adaptive Histogram Equalization (CLAHE).
+- Reference-based colour normalisation.
+- Centre-aware watershed localisation.
+- Image resizing to 224 × 224 pixels.
 
----
+### Segmentation Distinction
 
-## Research Pipeline
+The U-Net segmentation model is evaluated as a separate research endpoint.
 
-```text
-Dermoscopic Images
-        |
-        v
-Image Preprocessing
-        |
-        v
-Watershed Localization
-        |
-        v
-U-Net Lesion Segmentation
-        |
-        v
-Feature Representation
-        |
-   +----+----+
-   |         |
-   v         v
-EfficientNetV2-S   Swin-T
-   |         |
-   +----+----+
-        |
-        v
-Cross Attention
-        |
-        v
-Lesion Attention
-        |
-        v
-Feature Pyramid
-        |
-        v
-Multi-scale Transformer
-        |
-        v
-Melanoma Classification
-        |
-   +----+----+
-   |         |
-   v         v
-Uncertainty  Explainability
-        |
-        v
-Calibration & Subgroup Analysis
-        |
-        v
-External Evaluation
-```
+The segmentation model receives the preprocessed RGB image and watershed prior as a four-channel input.
 
-The research pipeline integrates image preprocessing, lesion localization, segmentation, feature extraction, hybrid classification, explainability, uncertainty and external evaluation.
+**The predicted segmentation mask and watershed prior are not fed into the classification models.** MelanoFusion receives a 224 × 224 RGB image for classification.
 
 ---
 
-## Preprocessing and Segmentation
+## Model Training and Computational Environment
 
-The implemented preprocessing workflow includes:
+The revised manuscript reports experiments conducted in a Kaggle Linux environment.
 
-- Image resizing
-- Hair removal
-- 3×3 median filtering
-- CLAHE
-- Colour normalization
-- Watershed-based lesion localization
+| Component | Configuration |
+|---|---|
+| Python | 3.12.13 |
+| PyTorch | 2.10.0+cu128 |
+| CUDA | 12.8 |
+| GPU Environment | NVIDIA Tesla T4 GPUs |
+| Input Image Size | 224 × 224 |
+| Submitted Checkpoint Seed | 42 |
+| Matched Protocol Seeds | 42, 123, 456 |
 
-A U-Net-based lesion segmentation component is used to identify the lesion region before classification.
+### Submitted Benchmark Training
 
-The segmentation stage is evaluated using:
+The benchmark models were initialised using ImageNet pretrained weights.
 
-- Dice Score
-- Intersection over Union (IoU)
-- Boundary Accuracy
-- Hausdorff Distance
+The reported training configuration includes:
+
+- Optimiser: AdamW.
+- Learning rate: 1 × 10⁻⁴.
+- Weight decay: 1 × 10⁻⁴.
+- Batch size: 32.
+- Maximum epochs: 10.
+- Early stopping patience: 3.
+- Loss function: Class-weighted binary cross-entropy.
+- Data augmentation: Horizontal/vertical flips and small rotations.
+
+The submitted MelanoFusion checkpoint used a different configuration, including frozen pretrained encoders, physical batch size 4 with gradient accumulation, and a learning rate of 5 × 10⁻⁶.
+
+### Matched Three-Seed Experiments
+
+All six models were also retrained using a shared experimental protocol.
+
+- ImageNet pretrained initialisation.
+- All model parameters trainable.
+- AdamW optimiser.
+- Learning rate: 1 × 10⁻⁴.
+- Weight decay: 1 × 10⁻⁴.
+- Cosine annealing learning-rate schedule.
+- Eight training epochs.
+- Batch size: 32.
+- Class-weighted binary cross-entropy.
+- Gradient clipping at 1.0.
+- ImageNet normalisation.
+- Three random seeds: 42, 123, and 456.
+- Checkpoint selection based on validation ROC-AUC.
+
+A hyperparameter search of equal effort was not performed across all models.
 
 ---
 
 ## Evaluation Metrics
 
-The six classification models are evaluated using multiple complementary metrics:
+### Classification Metrics
 
-- Accuracy
-- Precision
-- Sensitivity
-- Specificity
-- F1-score
-- ROC-AUC
-- PR-AUC
-- Brier Score
-- Expected Calibration Error (ECE)
-- Uncertainty analysis
+- Accuracy.
+- Precision.
+- Sensitivity (Recall).
+- Specificity.
+- F1-score.
+- ROC-AUC.
+- Average Precision (AP).
 
-Higher values are generally preferred for accuracy, precision, sensitivity, specificity, F1-score, ROC-AUC and PR-AUC.
+### Calibration and Confidence Metrics
 
-Lower values indicate better performance for Brier Score and ECE.
+- Brier Score.
+- Expected Calibration Error (ECE).
+- Predictive entropy.
+- Confidence analysis.
+- Temperature-scaling analysis where input scaling was verified.
 
-### Metric Interpretation
+### Segmentation Metrics
 
-| Metric | Meaning | Preferred Direction |
-|---|---|---|
-| Accuracy | Overall proportion of correct predictions | Higher |
-| Precision | Reliability of positive predictions | Higher |
-| Sensitivity | Ability to detect melanoma cases | Higher |
-| Specificity | Ability to correctly identify non-melanoma cases | Higher |
-| F1-score | Balance between precision and sensitivity | Higher |
-| ROC-AUC | Overall discrimination ability | Higher |
-| PR-AUC | Precision–recall performance | Higher |
-| Brier Score | Probability prediction error | Lower |
-| ECE | Calibration error | Lower |
+- Dice Score.
+- Intersection over Union (IoU).
+- Sensitivity.
+- Specificity.
+- Boundary Accuracy.
+- Symmetric Hausdorff Distance.
 
----
+### Statistical Analysis
 
-## Main Experimental Results
+The revised manuscript reports:
 
-The executed three-dataset ROC-AUC comparison produced the following results:
+- 95% bootstrap confidence intervals for ROC-AUC and average precision.
+- Wilson confidence intervals for sensitivity and specificity.
+- Holm correction for specified multiple comparisons.
+- Lesion-clustered bootstrap resampling for HAM10000.
 
-| Rank | Model | HAM10000 | ISIC 2018 | PH² | Mean AUC |
-|---:|---|---:|---:|---:|---:|
-| 1 | **Swin Transformer** | 0.770 | 0.872 | 0.900 | **0.847** |
-| 2 | ConvNeXt-Tiny | 0.737 | 0.849 | 0.930 | **0.839** |
-| 3 | EfficientNetV2-S | 0.741 | 0.761 | 0.809 | **0.771** |
-| 4 | MedFairXNet | 0.687 | 0.740 | 0.844 | **0.757** |
-| 5 | DenseNet121 | 0.758 | 0.758 | 0.734 | **0.750** |
-| 6 | ResNet101 | 0.734 | 0.286 | 0.405 | **0.475** |
+The classification threshold is selected using the HAM10000 validation set by maximising sensitivity subject to validation specificity of at least 0.80. The selected threshold is then applied unchanged to the test cohorts.
 
-Based on mean ROC-AUC across the three evaluated datasets, **Swin Transformer demonstrated the strongest overall discrimination** in the executed experiment.
-
-MedFairXNet is therefore not presented as the overall performance winner.
-
-The results are reported according to the observed experimental outcomes.
+This is an experimental operating point and is not a clinically validated threshold.
 
 ---
 
-## Dataset-Level Comparison
+## Experimental Results
 
-The results demonstrate that model performance varies across datasets.
+### Submitted-Checkpoint ROC-AUC
 
-### HAM10000
+| Dataset | MelanoFusion | Swin Transformer |
+|---|---:|---:|
+| HAM10000 | 0.687 | 0.770 |
+| ISIC 2018 | 0.733 | 0.872 |
+| PH² | 0.850 | 0.878 |
 
-The evaluated models show different trade-offs between sensitivity, specificity, accuracy and ROC-AUC.
+### Melanoma Cases Missed
 
-MedFairXNet demonstrates strong accuracy and specificity, while Swin Transformer demonstrates stronger sensitivity and ROC-AUC.
+At the validation-selected operating point, the submitted MelanoFusion checkpoint missed:
 
-### ISIC 2018
-
-Swin Transformer provides the strongest ROC-AUC among the evaluated models.
-
-MedFairXNet demonstrates relatively strong specificity and precision at the evaluated threshold, but lower sensitivity.
-
-### PH²
-
-ConvNeXt-Tiny achieves the highest reported ROC-AUC among the evaluated models.
-
-Swin Transformer also performs strongly, while MedFairXNet shows strong specificity but limited sensitivity at the evaluated threshold.
-
-The differences across datasets demonstrate why model quality should not be judged using a single dataset or a single metric.
-
----
-
-## Segmentation Results
-
-The executed lesion segmentation analysis reports the following results:
-
-| Dataset | Dice Score | IoU | Boundary Accuracy | Hausdorff Distance |
-|---|---:|---:|---:|---:|
-| HAM10000 | 0.878 | 0.807 | 0.585 | 20.02 px |
-| PH² | 0.830 | 0.741 | 0.283 | 30.15 px |
-
-Dice Score and IoU measure the spatial overlap between the predicted lesion region and the reference lesion mask.
-
-Boundary Accuracy evaluates agreement around lesion boundaries.
-
-Hausdorff Distance measures the maximum boundary discrepancy, where lower values indicate smaller maximum boundary errors.
-
----
-
-## Calibration Analysis
-
-Calibration evaluates whether a model's predicted probabilities correspond appropriately to the observed outcomes.
-
-Two calibration metrics used in the research are:
-
-- Brier Score
-- Expected Calibration Error (ECE)
-
-Lower values indicate better calibration.
-
-For HAM10000, MedFairXNet achieved:
-
-| Metric | MedFairXNet |
+| Dataset | Melanoma Cases Missed |
 |---|---:|
-| ECE | 0.116 |
-| Brier Score | 0.136 |
+| HAM10000 | 83 of 168 |
+| ISIC 2018 | 138 of 171 |
+| PH² | 17 of 40 |
 
-These results indicate favourable probability calibration for MedFairXNet on HAM10000, despite its lower overall ROC-AUC compared with the strongest benchmark models.
+These results demonstrate why ROC-AUC should be interpreted alongside sensitivity and the number of missed melanoma cases.
 
-This demonstrates that discrimination and calibration represent different properties of a predictive model.
+### Matched-Protocol Results
 
----
+Under the matched three-seed protocol, MelanoFusion achieved a HAM10000 ROC-AUC of:
 
-## Uncertainty Analysis
+**0.737 ± 0.003**
 
-The research investigates whether prediction uncertainty is associated with classification errors.
+The result was within seed variability of some single-backbone models.
 
-The executed uncertainty analysis reports:
+The matched structural ablation did not show a resolved component-level ROC-AUC effect larger than 0.012.
 
-| Measure | Result |
-|---|---:|
-| Lowest uncertainty quartile error | 5.82% |
-| Highest uncertainty quartile error | 39.68% |
-| Chi-square statistic | 181.817763 |
-| Degrees of freedom | 3 |
-| p-value | 3.57 × 10⁻³⁹ |
-| Ensemble probability SD | 0.054022 |
-| Temperature-scaled entropy | 0.570029 |
+### Interpretation of Results
 
-The observed error rate increases substantially from the lowest to the highest uncertainty quartile.
+- The submitted MelanoFusion checkpoint did not outperform all benchmark models.
+- The submitted-checkpoint comparison showed MelanoFusion below all five baselines on HAM10000 ROC-AUC after Holm correction.
+- The revised evaluation corrected earlier external evaluation errors associated with input-normalisation mismatches.
+- The matched experiments do not establish a clear architectural advantage for MelanoFusion.
+- Calibration performance should be interpreted against an appropriate reference.
+- The uncertainty analysis does not demonstrate that the auxiliary uncertainty head is effective.
+- Age- and sex-based subgroup analyses do not establish fairness.
+- Validated skin-tone fairness evaluation was not available.
 
-The analysis therefore indicates a strong association between prediction uncertainty and classification error in the evaluated experiment.
-
----
-
-## Explainable AI
-
-The research incorporates several explainability techniques to investigate the visual regions contributing to model predictions.
-
-The implemented approaches include:
-
-- Grad-CAM
-- LIME
-- SHAP
-- Attention visualization
-- Occlusion analysis
-
-These methods are used to examine model behaviour for different prediction cases, including correct predictions, incorrect predictions and uncertain predictions.
-
-The explainability results are treated as interpretability evidence and are not presented as proof that the generated explanations are clinically faithful.
+The results are presented as a comparative research evaluation rather than evidence of clinical superiority.
 
 ---
 
-## Fairness-Related Analysis
+## Explainability Analysis
 
-The research includes fairness-oriented analysis as part of the proposed framework.
+Explainability is considered as part of the broader evaluation of model behaviour.
 
-The original research objective includes evaluation across Fitzpatrick skin types I–VI.
+The revised manuscript includes:
 
-However, validated Fitzpatrick skin-tone labels were not established in the executed metadata audit.
+- Grad-CAM.
+- LIME.
+- SHAP.
+- Attention visualisation.
+- Occlusion analysis.
 
-Therefore, the current experiment does not claim to have demonstrated fairness across Fitzpatrick skin types I–VI.
+### Interpretation and Limitations
 
-Available demographic and subgroup variables were instead used for exploratory subgroup analysis.
+- Quantitative Grad-CAM measurements were performed on 336 HAM10000 test images.
+- MelanoFusion's Grad-CAM results did not pass the reported faithfulness deletion criterion.
+- LIME and SHAP analyses on benchmark models, and attention and occlusion illustrations for MelanoFusion, are qualitative examples involving four cases.
+- Visual explanations alone do not establish model faithfulness or clinical usefulness.
 
-The absence of validated skin-tone annotations represents an important limitation of the current evaluation.
-
----
-
-## Ablation Study
-
-An ablation experiment was performed to investigate the contribution of major MedFairXNet components.
-
-| Configuration | Validation AUC |
-|---|---:|
-| Full MedFairXNet | 0.681109 |
-| Without Cross Attention | 0.716513 |
-| Without Lesion Attention | 0.713698 |
-| Without Feature Pyramid | 0.721588 |
-| Without Multi-scale Transformer | 0.763603 |
-| Without Uncertainty Head | 0.699659 |
-| Without Fairness Regularization | 0.725741 |
-
-The executed ablation experiment shows that each tested component-removal configuration achieved a higher validation AUC than the full MedFairXNet configuration.
-
-The largest improvement was observed when the Multi-scale Transformer component was removed.
-
-This finding suggests that the current architecture may contain components whose additional complexity does not translate into improved validation performance under the evaluated configuration.
+The study does not claim that all explanation methods were quantitatively validated.
 
 ---
 
-## Computational Environment
+## Reproducibility and Repository Structure
 
-The research was executed using a Kaggle computational environment.
+The revised manuscript's Code Availability statement describes the release as containing:
 
-| Component | Configuration |
-|---|---|
-| Platform | Kaggle |
-| Python | 3.12.13 |
-| PyTorch | 2.10.0+cu128 |
-| CUDA | 12.8 |
-| GPU | NVIDIA Tesla T4 |
-| Input Resolution | 224 × 224 |
-| Random Seed | 42 |
+- Training and evaluation workflows.
+- Model configuration files.
+- Dataset split files containing image and lesion identifiers.
+- Trained model weights and hashes.
+- Inference entry point.
+- Pinned dependency versions.
+- Per-image predictions, true labels, probabilities, thresholds, and predicted classes.
+- Matched-protocol training scripts.
+- Random seed configurations.
+- Per-seed predictions and validation histories.
+- Calibration and confidence analysis workflows.
+- Subgroup audit workflows.
+- Architectural ablation workflows.
+- Figure-generation workflows.
+- SHA-256 manifests.
 
-The notebook contains the implemented experimental workflow and the corresponding outputs.
-
----
-
-## Running the Project
+The actual repository directory structure and available execution instructions should be checked against the published files.
 
 ### Clone the Repository
 
 ```bash
 git clone https://github.com/Subhash-R11/MedFairXNet.git
-```
 
-### Enter the Repository
-
-```bash
 cd MedFairXNet
-```
-
-### Open the Notebook
-
-Open:
-
-```text
-Research_Project.ipynb
-```
-
-using one of the following:
-
-- Jupyter Notebook
-- JupyterLab
-- VS Code
-- Kaggle
-
-The datasets should be downloaded separately from their respective authorized sources.
-
----
-
-## Dataset Sources
-
-### HAM10000
-
-https://www.kaggle.com/datasets/kmader/skin-cancer-mnist-ham10000
-
-### PH²
-
-https://www.kaggle.com/datasets/spacesurfer/ph2-dataset
-
-### ISIC 2018
-
-https://challenge.isic-archive.com/data/
-
-The datasets are not redistributed in this repository.
-
-Users are responsible for following the licensing conditions and terms of use associated with each dataset.
-
----
-
-## Reproducibility
-
-The research notebook records the major experimental settings and procedures used in the study, including:
-
-- Dataset preparation
-- Dataset partitioning
-- Image preprocessing
-- Lesion localization
-- U-Net segmentation
-- Benchmark model evaluation
-- MedFairXNet evaluation
-- Classification metrics
-- Calibration analysis
-- Uncertainty analysis
-- Explainability analysis
-- Subgroup analysis
-- External evaluation
-- Ablation experiments
-
-The reported results correspond to the executed experimental workflow.
-
----
-
-## Limitations
-
-The current study has several limitations:
-
-1. The research uses retrospective public datasets rather than prospectively collected clinical data.
-2. PH² is considerably smaller than HAM10000 and ISIC 2018, which may affect the stability of its performance estimates.
-3. Prospective clinical validation has not been performed.
-4. A dermatologist reader study has not been performed.
-5. Validated Fitzpatrick I–VI skin-tone labels were not established in the executed metadata audit.
-6. Complete clinician-validated evaluation of XAI faithfulness has not been performed.
-7. The evaluated MC-dropout diagnostic produced zero probability variation for the tested checkpoint.
-8. Multi-seed replication of all ablation conditions remains future work.
-
-These limitations should be considered when interpreting the reported experimental results.
-
----
-
-## Future Work
-
-Future research can investigate:
-
-- Multi-seed experimental evaluation
-- Architectural simplification
-- Larger and more diverse dermoscopic datasets
-- Validated skin-tone annotations
-- More comprehensive fairness evaluation
-- Improved uncertainty estimation
-- XAI faithfulness evaluation
-- Calibration under distribution shift
-- Prospective dermatologist evaluation
-- Human–AI comparison
-- Clinical validation
-
-A particularly important direction is further investigation of the MedFairXNet architecture because the executed ablation experiment indicates that removing individual components can improve validation AUC.
-
----
-
-## Scientific Reporting
-
-The research follows an evidence-based reporting approach.
-
-MedFairXNet is not automatically considered the best model simply because it is the proposed architecture.
-
-The experimental results show that different architectures have different strengths across datasets and evaluation metrics.
-
-In the reported three-dataset ROC-AUC comparison, **Swin Transformer achieves the highest mean ROC-AUC**.
-
-MedFairXNet demonstrates favourable calibration on HAM10000, while the ablation results indicate that several architectural components require further investigation.
-
----
-
-## Disclaimer
-
-This repository is intended for research and educational purposes.
-
-The models and results presented here are not intended to replace professional medical diagnosis or clinical judgement.
-
-Performance on public datasets does not establish clinical effectiveness, clinical deployment readiness, or regulatory approval.
